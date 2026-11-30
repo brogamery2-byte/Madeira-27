@@ -49,7 +49,7 @@ enum MadeiraConfig {
         cache.lock.lock()
         defer { cache.lock.unlock() }
         if let hit = cache.value, cache.stamp == stamp { return hit }
-        let parsed = stamp.isEmpty ? [:] : ((try? String(contentsOf: u, encoding: .utf8)).map(parse) ?? [:])
+        let parsed = stamp.isEmpty ? [:] : (readText(u).map(parse) ?? [:])
         cache.value = parsed; cache.stamp = stamp; cache.exists = !stamp.isEmpty
         return parsed
     }
@@ -64,6 +64,15 @@ enum MadeiraConfig {
     /// `present`, from the same cache as `all()`: no file system call per read.
     private static var presentCached: Bool { _ = all(); cache.lock.lock(); defer { cache.lock.unlock() }; return cache.exists }
     private static func invalidate() { cache.lock.lock(); cache.value = nil; cache.lock.unlock() }
+
+    /// The text of madeira.cfg: UTF-8, else Windows Latin 1 (every byte decodes as a
+    /// character), so one stray byte, such as an accented comment saved by a PC
+    /// editor, never makes the whole file read as empty. nil when it cannot be read.
+    static func readText(_ u: URL) -> String? {
+        if let s = try? String(contentsOf: u, encoding: .utf8) { return s }
+        guard let data = try? Data(contentsOf: u) else { return nil }
+        return String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
+    }
 
     /// The key/value pairs of text in madeira.cfg's syntax, the last line winning.
     static func parse(_ text: String) -> [String: String] {
@@ -188,7 +197,10 @@ enum MadeiraConfig {
     static func set(_ key: String, _ value: String?) -> Bool {
         guard let u = url else { return false }
         if !present { migrateLegacy(log: { _ in }) }
-        let text = (try? String(contentsOf: u, encoding: .utf8)) ?? ""
+        let text: String
+        if let read = readText(u) { text = read }
+        else if FileManager.default.fileExists(atPath: u.path) { return false }   // unreadable: never rewrite it from nothing
+        else { text = "" }
         var lines = text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" }).map(String.init)
         if lines.last == "" { lines.removeLast() }
         lines.removeAll { line in
