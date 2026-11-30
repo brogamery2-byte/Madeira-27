@@ -79,6 +79,16 @@ print("latin=\(t.utf8),\(t.text == "a=é\n"),\(t.data(t.text) == latin)")
 let bom = Data([0xEF, 0xBB, 0xBF, 0x61, 0x3D, 0x31, 0x0A])
 let u = IniFileText(data: bom)!
 print("bom=\(u.bom),\(u.text == "a=1\n"),\(u.data(u.text) == bom)")
+let utf16le = Data([0xFF, 0xFE]) + "[Display]\r\niSize W=1280\r\n".data(using: .utf16LittleEndian)!
+let w = IniFileText(data: utf16le)!
+var wd = IniDocument(text: w.text)
+wd.set(line: 1, to: "1600")
+let wOut = w.data(wd.text)!
+let wWant = Data([0xFF, 0xFE]) + "[Display]\r\niSize W=1600\r\n".data(using: .utf16LittleEndian)!
+print("utf16=\(w.text == "[Display]\r\niSize W=1280\r\n"),\(w.data(w.text) == utf16le),\(wOut == wWant)")
+let utf16be = Data([0xFE, 0xFF]) + "a=1\n".data(using: .utf16BigEndian)!
+let v = IniFileText(data: utf16be)!
+print("utf16be=\(v.text == "a=1\n"),\(v.data(v.text) == utf16be)")
 print("label=" + GameIniFiles.label("users/steamuser/Documents/My Games/FalloutNV/Fallout.ini", gameFolder: nil) + "|" +
       GameIniFiles.label("Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Fallout_default.ini",
                          gameFolder: "Program Files (x86)/Steam/steamapps/common/Fallout New Vegas"))
@@ -132,6 +142,8 @@ else:
         check(out['switch'] == 'true,false,false', 'Bethesda 0/1 switches (bName) show as switches')
         check(out['latin'] == 'false,true,true', 'a Windows Latin 1 file is saved in Latin 1')
         check(out['bom'] == 'true,true,true', 'a UTF-8 byte order mark is kept')
+        check(out['utf16'] == 'true,true,true', 'a UTF-16 file (byte order mark FF FE) is read, edited and saved as UTF-16')
+        check(out['utf16be'] == 'true,true', 'a big-endian UTF-16 file keeps its byte order')
         check(out['label'] == 'My Games\\FalloutNV\\Fallout.ini|Fallout New Vegas\\Fallout_default.ini', 'short names')
         check(out['folder'] == 'Games/NV|Games/NV', "the game's folder: the program's, or a Steam install folder")
         check(out['list'] == 'x/B.ini', 'each game keeps its own list, once per file')
