@@ -61,7 +61,9 @@ int main(int argc, char **argv)
 
 harness_swift = '''
 import Foundation
+if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "set" { MadeiraConfig.set("pool", "896") }
 print("SWIFT inproc-sync=\\(MadeiraConfig.get("inproc-sync") ?? "unset")")
+print("SWIFT swap-mb=\\(MadeiraConfig.get("swap-mb") ?? "unset")")
 '''
 
 with tempfile.TemporaryDirectory(prefix="madeira-cfg-early-") as tmp:
@@ -167,6 +169,18 @@ with tempfile.TemporaryDirectory(prefix="madeira-cfg-early-") as tmp:
         out = subprocess.run([str(tmp / "s")], check=True, capture_output=True, text=True,
                              env=base_env(home)).stdout
         check("SWIFT inproc-sync=1" in out, "Swift reader agrees on the BOM + CRLF file", out)
+        # One byte that is not UTF-8 (an accented comment saved as Windows Latin 1) must not
+        # make the whole file read as empty, and a Settings change must keep the other lines.
+        home = container("latin1", cfg=b"# r\xe9glages de Pierre\ninproc-sync = 1\nswap-mb = 4096\n")
+        out = subprocess.run([str(tmp / "s")], check=True, capture_output=True, text=True,
+                             env=base_env(home)).stdout
+        check("SWIFT inproc-sync=1" in out and "SWIFT swap-mb=4096" in out,
+              "Swift reader reads a madeira.cfg that has one non-UTF-8 byte", out)
+        subprocess.run([str(tmp / "s"), "set"], check=True, capture_output=True, text=True, env=base_env(home))
+        saved = (home / "Documents" / "madeira.cfg").read_bytes().decode("utf-8")
+        check("inproc-sync = 1" in saved and "swap-mb = 4096" in saved and "pool = 896" in saved
+              and "r\u00e9glages de Pierre" in saved,
+              "a Settings change keeps every other line and the comment of such a file", saved)
     else:
         print("skip: swiftc not found, Swift/C BOM agreement not checked")
 
