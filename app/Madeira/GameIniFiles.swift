@@ -101,23 +101,43 @@ struct IniDocument: Equatable {
     var text: String { lines.joined(separator: newline) + (endsWithNewline ? newline : "") }
 }
 
-/// A file's bytes as text, and back in the same encoding (UTF-8, with or
-/// without a byte order mark, else Windows Latin 1, which every byte decodes as).
+/// A file's bytes as text, and back in the same encoding: UTF-8 (with or
+/// without a byte order mark), UTF-16 with a byte order mark (what Windows
+/// editors call "Unicode"; either byte order), else Windows Latin 1, which
+/// every byte decodes as.
 struct IniFileText: Equatable {
+    enum UTF16Order: Equatable { case little, big }
+
     var text: String
     let bom: Bool
     let utf8: Bool
+    /// Set for a UTF-16 file; its byte order mark is always kept.
+    let utf16: UTF16Order?
 
     init?(data: Data) {
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
+            let little = data.starts(with: [0xFF, 0xFE])
+            let body = Data(data.dropFirst(2))
+            guard body.count % 2 == 0,
+                  let s = String(data: body, encoding: little ? .utf16LittleEndian : .utf16BigEndian)
+            else { return nil }
+            text = s; bom = true; utf8 = false; utf16 = little ? UTF16Order.little : UTF16Order.big
+            return
+        }
         let marker = Data([0xEF, 0xBB, 0xBF])
         bom = data.starts(with: marker)
         let body = bom ? data.dropFirst(3) : data[...]
-        if let s = String(data: Data(body), encoding: .utf8) { text = s; utf8 = true }
-        else if let s = String(data: Data(body), encoding: .windowsCP1252) ?? String(data: Data(body), encoding: .isoLatin1) { text = s; utf8 = false }
+        if let s = String(data: Data(body), encoding: .utf8) { text = s; utf8 = true; utf16 = nil }
+        else if let s = String(data: Data(body), encoding: .windowsCP1252) ?? String(data: Data(body), encoding: .isoLatin1) { text = s; utf8 = false; utf16 = nil }
         else { return nil }
     }
 
     func data(_ text: String) -> Data? {
+        if let order = utf16 {
+            let marker: [UInt8] = order == .little ? [0xFF, 0xFE] : [0xFE, 0xFF]
+            guard let body = text.data(using: order == .little ? .utf16LittleEndian : .utf16BigEndian) else { return nil }
+            return Data(marker) + body
+        }
         guard let body = text.data(using: utf8 ? .utf8 : .windowsCP1252) ?? text.data(using: .isoLatin1) else { return nil }
         return (bom ? Data([0xEF, 0xBB, 0xBF]) : Data()) + body
     }
