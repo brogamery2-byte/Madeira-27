@@ -18,6 +18,17 @@ struct EAItem: Identifiable {
 }
 
 enum EAGamesRules {
+    /// EA games that start EA's anti-cheat, which cannot run in Madeira (the EA page says so for
+    /// Battlefield 2042 and later and EA SPORTS FC; skate. ran EAAntiCheat.GameServiceLauncher.exe and
+    /// ended with 0xE111000B). Matched on the start of the title, without ™ and ®.
+    static let antiCheatTitles = ["Battlefield 2042", "Battlefield 6", "EA SPORTS FC", "skate."]
+
+    static func hasAntiCheat(title: String) -> Bool {
+        let plain = title.replacingOccurrences(of: "™", with: "").replacingOccurrences(of: "®", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        return antiCheatTitles.contains { plain.range(of: $0, options: [.anchored, .caseInsensitive]) != nil }
+    }
+
     /// Installed games and the account's other games, by title, filtered by the search.
     @MainActor static func items(_ ea: EALibrary, search: String) -> [EAItem] {
         var items: [String: EAItem] = [:]
@@ -206,7 +217,7 @@ struct EAGameCell: View {
             if list && dense {
                 HStack(spacing: 10) {
                     EAGameArtwork(item: item).frame(width: 28, height: 42).clipShape(RoundedRectangle(cornerRadius: 5))
-                    Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    titleRow(.subheadline.weight(.semibold), lines: 1)
                     Spacer(minLength: 6)
                     pills(download, entry).fixedSize()
                 }.padding(.horizontal, 8).padding(.vertical, 5)
@@ -216,7 +227,7 @@ struct EAGameCell: View {
                     EAGameArtwork(item: item).frame(width: 48, height: 72)
                         .overlay { overlay(download) }.clipShape(RoundedRectangle(cornerRadius: 8))
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(item.title).font(.headline).lineLimit(2)
+                        titleRow(.headline, lines: 2)
                         if let download { EADownloadStatus(download: download) } else { pills(nil, entry) }
                     }
                     Spacer(minLength: 0)
@@ -228,7 +239,7 @@ struct EAGameCell: View {
                         .overlay { overlay(download) }
                         .overlay { if item.installed == nil && download == nil { notDownloaded } }
                         .clipShape(RoundedRectangle(cornerRadius: 12))
-                    Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    titleRow(.subheadline.weight(.semibold), lines: 2)
                     pills(download, entry)
                 }.padding(4)
             }
@@ -245,6 +256,17 @@ struct EAGameCell: View {
             LibraryBadges(entry: entry, note: ea.updateAvailable(item.id) ? "Update" : nil).foregroundStyle(.secondary)
         } else if item.installed == nil {
             badge(item.owned?.downloadable == false ? "Not downloadable" : "Not installed")
+        }
+    }
+
+    /// The title, with a yellow warning sign before it for a game with EA's anti-cheat.
+    @ViewBuilder private func titleRow(_ font: Font, lines: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if EAGamesRules.hasAntiCheat(title: item.title) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(.yellow)
+                    .accessibilityLabel("May not run: uses EA's anti-cheat")
+            }
+            Text(item.title).font(font).lineLimit(lines)
         }
     }
 
@@ -371,6 +393,14 @@ struct EAGameSheet: View {
                             }
                         }
                         if let freeSpace { LabeledContent("Free space on this device", value: ByteCountFormatter.string(fromByteCount: freeSpace, countStyle: .file)) }
+                        if EAGamesRules.hasAntiCheat(title: item.title) {
+                            Label {
+                                Text("This game uses EA's anti-cheat, which cannot run in Madeira. It may not start, or may close soon after it does.")
+                                    .font(.footnote)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                            }
+                        }
                         Text("Games download directly from EA with your account into C:\\Program Files\\EA Games. Keep Madeira open while it downloads: in the background iOS allows only a short time, then the download pauses and continues when you return. A download also pauses while a game is running. Games with EA's anti-cheat (Battlefield 2042 and later, EA SPORTS FC) cannot run in Madeira.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
