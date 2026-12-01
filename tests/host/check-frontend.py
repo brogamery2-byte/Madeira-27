@@ -560,6 +560,9 @@ check('__attribute__((weak)) void madeira_set_display_max_fps' in shim and 'ProM
 check('__attribute__((weak)) int madeira_dxmt_has_40_cap(void) {\n    return 0;' in shim
       and 'madeira_dxmt_has_40_cap() != 0 && panelMaxFPS >= 120' in fps
       and 'ProMotionIntent.has40Cap || mode == 4' in lib, 'the 40 FPS cap is offered only with DXMT support and a 120 Hz panel')
+check('didReceiveMemoryWarningNotification' in fps and 'private var memoryPill' in fps
+      and fps.count('memoryPill\n                    thermalPill') == 2,
+      'the overlay warns that iOS may end Madeira: a LOW MEM pill from 384 MB of headroom or after an iOS memory warning')
 check('LibraryView(play: launchLibraryEntry' in content, 'ContentView shows the library when it is the chosen interface')
 check('runWineFullSequence(profile: entry)' in content and 'profile.applyEnvironment()' in content,
       'library launches use the shared launch path with the profile applied')
