@@ -563,6 +563,8 @@ check('__attribute__((weak)) int madeira_dxmt_has_40_cap(void) {\n    return 0;'
 check('didReceiveMemoryWarningNotification' in fps and 'private var memoryPill' in fps
       and fps.count('memoryPill\n                    thermalPill') == 2,
       'the overlay warns that iOS may end Madeira: a LOW MEM pill from 384 MB of headroom or after an iOS memory warning')
+check('os_proc_available_memory()' in fps and fps.count('headroomMB') >= 6 and 'Self.jetsamLimitMB - memMB' not in fps,
+      'the overlay measures headroom with os_proc_available_memory(), with the fixed 4096 MB only as the fallback')
 check('LibraryView(play: launchLibraryEntry' in content, 'ContentView shows the library when it is the chosen interface')
 check('runWineFullSequence(profile: entry)' in content and 'profile.applyEnvironment()' in content,
       'library launches use the shared launch path with the profile applied')

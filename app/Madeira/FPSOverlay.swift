@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import QuartzCore
+import os
 
 /// Frame-rate intent for the ProMotion panel. CAMetalLayer presents alone
 /// don't express one: iOS parks the display at 60Hz and only promotes on
@@ -280,6 +281,8 @@ struct FPSOverlay: View {
     private let bufferCapacity = 50  // 5s @ 100ms
     /// ml606: live phys_footprint in MB, refreshed on the 250ms display tick.
     @State private var memMB: Int = 0
+    /// MB left before iOS ends Madeira (readHeadroomMB), refreshed with memMB.
+    @State private var headroomMB: Int = 0
     @State private var thermalState: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState
     /// iOS sent a memory warning (UIApplication.didReceiveMemoryWarningNotification) in the last
     /// 10 s: memoryWarningUntil is when it stops counting, checked on the 250ms display tick.
@@ -304,10 +307,18 @@ struct FPSOverlay: View {
         return Int(info.phys_footprint / (1024 * 1024))
     }
 
+    /// MB left before iOS ends Madeira. os_proc_available_memory() follows the limit this app
+    /// really has (a raised one included), so it is used when it reports anything; the fixed
+    /// 4096 MB under the footprint is the fallback (the simulator reports 0).
+    private func readHeadroomMB(footprintMB: Int) -> Int {
+        let available = Int(os_proc_available_memory()) / (1024 * 1024)
+        return available > 0 ? available : max(0, Self.jetsamLimitMB - footprintMB)
+    }
+
     /// Headroom-based, because the absolute number means nothing without the
     /// ceiling: green >768MB free, yellow >384MB, orange >128MB, red below.
     private var memColor: Color {
-        let free = Self.jetsamLimitMB - memMB
+        let free = headroomMB
         if memMB == 0 { return .secondary }
         if free > 768 { return .green }
         if free > 384 { return .yellow }
@@ -498,12 +509,12 @@ struct FPSOverlay: View {
     /// (in the logs at about 670 to 820 MB left). True from 384 MB of headroom (memColor's
     /// orange and red tiers) and for 10 s after an iOS memory warning. The collapsed dot
     /// turns orange too, so the warning shows when the readout is hidden.
-    private var memoryLowNow: Bool { memoryWarning || (memMB > 0 && Self.jetsamLimitMB - memMB <= 384) }
+    private var memoryLowNow: Bool { memoryWarning || (memMB > 0 && headroomMB <= 384) }
 
     @ViewBuilder
     private var memoryPill: some View {
         if memoryLowNow {
-            let critical = memMB > 0 && Self.jetsamLimitMB - memMB <= 128
+            let critical = memMB > 0 && headroomMB <= 128
             Text(critical ? "MEM!" : "LOW MEM")
                 .foregroundColor(.white)
                 .padding(.horizontal, 5)
@@ -563,11 +574,13 @@ struct FPSOverlay: View {
 
         // 250ms display refresh — computes adaptive-window FPS
         memMB = readFootprintMB()
+        headroomMB = readHeadroomMB(footprintMB: memMB)
         displayTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
             fps = computeAdaptiveFPS()
             // ml606: piggybacks on the existing tick, so it costs one extra
             // task_info per 250ms and no additional SwiftUI invalidation.
             memMB = readFootprintMB()
+            headroomMB = readHeadroomMB(footprintMB: memMB)
             thermalState = ProcessInfo.processInfo.thermalState
             if memoryWarning && CFAbsoluteTimeGetCurrent() > memoryWarningUntil { memoryWarning = false }
         }
