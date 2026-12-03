@@ -29,6 +29,14 @@ enum EAGamesRules {
         return antiCheatTitles.contains { plain.range(of: $0, options: [.anchored, .caseInsensitive]) != nil }
     }
 
+    /// A game with EA's anti-cheat: one on the title list, or an installed game whose own
+    /// folder holds EA's anti-cheat programs (a game not installed has no files to look at).
+    @MainActor static func hasAntiCheat(_ item: EAItem) -> Bool {
+        if hasAntiCheat(title: item.title) { return true }
+        guard let record = item.installed else { return false }
+        return AntiCheatFiles.cached(in: LibraryModel.drive.appendingPathComponent(record.folder)) == .ea
+    }
+
     /// Installed games and the account's other games, by title, filtered by the search.
     @MainActor static func items(_ ea: EALibrary, search: String) -> [EAItem] {
         var items: [String: EAItem] = [:]
@@ -262,7 +270,7 @@ struct EAGameCell: View {
     /// The title, with a yellow warning sign before it for a game with EA's anti-cheat.
     @ViewBuilder private func titleRow(_ font: Font, lines: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if EAGamesRules.hasAntiCheat(title: item.title) {
+            if EAGamesRules.hasAntiCheat(item) {
                 Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(.yellow)
                     .accessibilityLabel("May not run: uses EA's anti-cheat")
             }
@@ -393,7 +401,7 @@ struct EAGameSheet: View {
                             }
                         }
                         if let freeSpace { LabeledContent("Free space on this device", value: ByteCountFormatter.string(fromByteCount: freeSpace, countStyle: .file)) }
-                        if EAGamesRules.hasAntiCheat(title: item.title) {
+                        if EAGamesRules.hasAntiCheat(item) {
                             Label {
                                 Text("This game uses EA's anti-cheat, which cannot run in Madeira. It may not start, or may close soon after it does.")
                                     .font(.footnote)

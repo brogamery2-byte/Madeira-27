@@ -78,8 +78,12 @@ titles = re.search(r'static let antiCheatTitles = \[(.*?)\]', games, re.S)
 listed = re.findall(r'"([^"]+)"', titles.group(1)) if titles else []
 require(all(name in listed for name in ('Battlefield 2042', 'Battlefield 6', 'EA SPORTS FC', 'skate.')),
         'EA games: the anti-cheat list names the games the EA page says cannot run, and skate.')
-require(games.count('EAGamesRules.hasAntiCheat(title: item.title)') >= 2 and 'func titleRow(' in games,
+require(games.count('EAGamesRules.hasAntiCheat(item)') >= 2 and 'func titleRow(' in games,
         'EA games: a game with the anti-cheat of EA gets a warning sign by its title and a note in its sheet')
+scan = (app / 'AntiCheatFiles.swift').read_text()
+require(all(word in scan for word in ('eaanticheat', 'battleye', 'beclient', 'easyanticheat')) and 'AntiCheatFiles.cached' in games,
+        'EA games: an installed game is checked for the anti-cheat of EA by its files, not only by its title')
+require(re.search(r'/\* AntiCheatFiles\.swift in Sources \*/,', project) is not None, 'AntiCheatFiles.swift: in the Xcode project sources')
 
 # The environment an EA game gets, and that it is the list that is cleared.
 lib = (app / 'EALibrary.swift').read_text()

@@ -4436,6 +4436,16 @@ struct LibraryDetail: View {
                 Text("Shortcuts › Open URLs › paste › Add to Home Screen.")
             }
         }
+        if !iniGameFolder.isEmpty,
+           let kind = AntiCheatFiles.cached(in: LibraryModel.drive.appendingPathComponent(iniGameFolder)) {
+            Section {
+                Label {
+                    Text(kind.note).font(.footnote)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                }
+            }
+        }
         if entry.steamAppID == nil && entry.desktop != true {
             Section("Executable") { Text(entry.windowsPath).font(.caption.monospaced()).textSelection(.enabled) }
             if model.entries.contains(where: { $0.id == entry.id }) { GameMoveSection(entry: $entry) }
