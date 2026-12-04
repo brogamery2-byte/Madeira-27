@@ -25,7 +25,10 @@ runs:
           rm -rf "$d"
           mv "$src/$d" "$d"
         done
-        rsync -a --exclude=/.git --exclude=/FEX --exclude=/wine --exclude=/dxmt --exclude=/madeira-dock "$src/" ./
+        # --delete makes the tree the nightly's source exactly: files that only camhoc's main has (older UI files, built DLLs)
+        # would otherwise sit among the nightly's tests and scripts. What is excluded is also protected from --delete.
+        rsync -a --delete --exclude=/.git --exclude=/FEX --exclude=/wine --exclude=/dxmt --exclude=/madeira-dock \
+          --exclude=/fork-patches --exclude=/.github/workflows/build-nightly-source.yml --exclude=/.github/actions/nightly-overlay "$src/" ./
         # The zip's .github comes along (rsync only adds and replaces, so this workflow and action stay): the tests
         # in tests/host read .github/workflows/build.yml and must see the one they were written for.
         rm -rf "$work" "$RUNNER_TEMP/nightly-src.zip"
