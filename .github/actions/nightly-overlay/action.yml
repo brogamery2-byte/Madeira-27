@@ -1,0 +1,43 @@
+name: Overlay the Madeira nightly source
+description: >
+  Replaces the checkout's source with the Madeira Nightly 0.2.181 source camhoc published, applies this
+  fork's patches (fork-patches/*.patch) and records the result as a commit, so the cache keys that read
+  git trees and pins (git rev-parse HEAD:FEX and HEAD^{tree}) follow the real contents.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        url="https://github.com/camhoc/Madeira/releases/download/0.2.181-og/Madeira.Nightly.0.2.181.og.source.zip"
+        work="$RUNNER_TEMP/nightly-src"
+        rm -rf "$work"; mkdir -p "$work"
+        curl -fL --retry 5 --retry-delay 5 -o "$RUNNER_TEMP/nightly-src.zip" "$url"
+        unzip -q "$RUNNER_TEMP/nightly-src.zip" 'Madeira/*' -d "$work"
+        src="$work/Madeira"
+        git config advice.addEmbeddedRepo false
+        # The native sources replace the submodules. Each stays its own git repository, as a submodule
+        # checkout is: the build scripts run `git -C <folder> apply` to tell whether a patch is already in.
+        for d in FEX wine dxmt madeira-dock; do
+          git rm -q --cached -f "$d" 2>/dev/null || true
+          rm -rf "$d"
+          mv "$src/$d" "$d"
+        done
+        rsync -a --exclude=/.github --exclude=/.git --exclude=/FEX --exclude=/wine --exclude=/dxmt --exclude=/madeira-dock "$src/" ./
+        rm -rf "$work" "$RUNNER_TEMP/nightly-src.zip"
+        # This fork's changes, in order.
+        for p in fork-patches/*.patch; do
+          git apply --whitespace=nowarn "$p"
+          echo "applied $p"
+        done
+        # Fixed names and dates: every job must get the same commit hashes.
+        export GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@invalid GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@invalid
+        export GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:00:00Z"
+        for d in FEX wine dxmt madeira-dock; do
+          git -C "$d" init -q
+          git -C "$d" add -A -f
+          git -C "$d" commit -q --no-gpg-sign -m "Madeira Nightly 0.2.181 source"
+        done
+        git add -A
+        git commit -q --no-gpg-sign -m "Madeira Nightly 0.2.181 source with the fork patches"
+        echo "tree $(git rev-parse 'HEAD^{tree}')  FEX $(git rev-parse HEAD:FEX)  wine $(git rev-parse HEAD:wine)"
