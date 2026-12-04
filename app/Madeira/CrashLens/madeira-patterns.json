@@ -1,0 +1,288 @@
+{
+  "meta": {
+    "pack": "madeira",
+    "version": 1,
+    "engine": {
+      "project": "CrashLens",
+      "repo": "https://github.com/brogamery2-byte/CrashLens",
+      "commit": "fb53aa8",
+      "license": "MIT",
+      "patternType": "src/analyzer/types.ts ErrorPattern"
+    },
+    "language": {
+      "name": "Wine",
+      "re": "MADEIRA_[A-Z0-9_]+|\\[(?:thunk-slot|jit-pool|dock-report|dock-report-file|dock-start-program|exec-recover|no-footprint|wow-window|exit-report|redeliv|log-summary|thermal-cap|device-load)\\]|err:module:|wine: Unhandled|AV EXEC of |JIT pool allocation FAILED|no hole fits a |BOOT FAILED '"
+    },
+    "order": "Append these after the engine's built-in patterns; the analyzer takes the first match, so Madeira rules must not run before the language rules for Java, Python, JavaScript, C/C++ and Git.",
+    "notes": "Every regex is written for a JavaScript RegExp that is also valid Python re: no lookbehind, no named groups, no \\A, \\Z, \\z, no atomic or possessive quantifiers, no \\p{...}. Flags are applied from each entry's flags field. Line formats come from the emitters named in each fixture's provenance; the doc-derived fixtures are copied verbatim from docs/compatibility."
+  },
+  "patterns": [
+    {
+      "id": "madeira-exec-fault",
+      "n": "Jump into unmapped code (AV EXEC)",
+      "lang": "Wine",
+      "re": "AV EXEC of ([0-9a-f]+) \\(code ",
+      "flags": "i",
+      "s": "Wine dispatched code at address $1, which is not executable memory, so the session hit an access violation there.",
+      "y": "The program, or a thunk Madeira generated for it, called through a pointer that no longer points at real code: a JIT block that was reclaimed, a thunk slot that was never filled, or a function pointer that lost its high half on the way through a load.",
+      "f": [
+        { "t": "Read the [thunk-slot] lines under it", "d": "Easy", "r": "Low", "w": "They name the module and the thunk slot the faulting call came from. That call path is what says whether the game, the launcher or a Madeira thunk is involved." },
+        { "t": "Retry the same session unchanged", "d": "Easy", "r": "Low", "w": "A pointer that was freed a moment too early is timing dependent. One run that survives tells you whether it is consistent or a race." },
+        { "t": "Turn the render-pass experiments off", "d": "Easy", "r": "Medium", "w": "If the crash started after you set rp-carry or rp-discard to 1 in Game details › This game's config, set both back to 0 and play the same stretch again. Both change how Direct3D 12 command lists are recorded and are off by default." },
+        { "t": "Report it with the build and the game", "d": "Easy", "r": "Low", "w": "Give the Madeira nightly build, the game and this log. The address above is a JIT or thunk address, not an address inside the game's executable." }
+      ],
+      "a": [
+        "Don't read the address as a game code address: with JIT, code lives where Madeira put it, and it moves between runs.",
+        "Don't patch the game's executable for this. The fault is in the call path into it."
+      ]
+    },
+    {
+      "id": "madeira-thunk-wedge",
+      "n": "Thunk slot pointed at nothing (WEDGE)",
+      "lang": "Wine",
+      "re": "\\[thunk-slot\\] WEDGE pc=(0x[0-9a-f]+)",
+      "flags": "i",
+      "s": "A call went through a Madeira ARM64EC thunk and landed on $1, an address below the first page, so it ran into memory that is never mapped. The line under it is the slot the call came from: an [thunk-slot] exec-relative slot line either shows the slot's value or says UNREADABLE when the page holding it was not mapped.",
+      "y": "The thunk's dispatch slot held no code when the call happened: the thunk for that import was not filled in, or the block it pointed at had already been reclaimed. Madeira prints the caller's registers and the module name right after pc= to show which import it was.",
+      "f": [
+        { "t": "Send the WEDGE line and the slot line with the report", "d": "Easy", "r": "Low", "w": "The x0 value, the module name in parentheses and the exec-relative slot value are what identify the import that was not wired up. An UNREADABLE slot is a diagnostic limit, not a second failure." },
+        { "t": "Start the game directly instead of through its launcher", "d": "Easy", "r": "Low", "w": "Use launch option 0 (direct) in Game details. If the crash only happens on the launcher path, the missing thunk belongs to the launcher's own front end, not to the game." },
+        { "t": "Compare against the newest nightly", "d": "Easy", "r": "Low", "w": "Thunk and slot handling changes between builds. Reproduce on the current nightly before reporting so the report is not about an old build." }
+      ],
+      "a": [
+        "Don't turn on env.MADEIRA_EC_HOOK_TRACE to work around this: the trace changes timing and can hide the fault instead of showing it."
+      ]
+    },
+    {
+      "id": "madeira-exec-recover-refused",
+      "n": "iOS refused execute permission for JIT code",
+      "lang": "Wine",
+      "re": "\\[exec-recover\\][^\\n]*mprotect_rx=-1\\(errno=13\\)",
+      "flags": "i",
+      "s": "Madeira caught a fault inside JIT code, asked iOS to mark that page executable, and iOS answered EACCES (errno 13).",
+      "y": "The page is not allowed to become executable in this process: the JIT grant did not cover it, the page came from a region iOS will not re-protect, or the page was handed back to a freelist before the call reached it.",
+      "f": [
+        { "t": "Check that the JIT helper is running", "d": "Easy", "r": "Low", "w": "Wine cannot start without a JIT grant. If the StikJIT helper failed or the pairing expired, the session never had permission to make code executable." },
+        { "t": "Send the lines around it", "d": "Easy", "r": "Low", "w": "The page, fault address and retry count on this line, plus the [fault_rip] line after it, are what identify which pool the page came from." },
+        { "t": "Retry once from a fresh launch", "d": "Easy", "r": "Low", "w": "A page that was recycled a moment too early does not reproduce on every launch, so one retry separates a race from a standing refusal." }
+      ],
+      "a": [
+        "Don't attribute this to the game: the game asked to run code the emulator could not bless."
+      ]
+    },
+    {
+      "id": "madeira-jit-pool-exhausted",
+      "n": "JIT pool ran out",
+      "lang": "Wine",
+      "re": "\\[jit-pool\\] EXHAUSTED[^\\n]*want=(0x[0-9a-f]+)",
+      "flags": "i",
+      "s": "The JIT pool had no free run left for a $1 request, so a DLL or code block could not be loaded and the program usually stopped right after.",
+      "y": "The pool is one fixed executable region that holds every DLL copy and code block. When the copies fill it, later loads fail and the failure is silent in the game: it simply dies or stops loading.",
+      "f": [
+        { "t": "Relaunch with more free memory", "d": "Easy", "r": "Low", "w": "The pool is whatever free executable band iOS offers at launch. Close other apps and relaunch Madeira so the band can be larger." },
+        { "t": "Set pool-split = 1", "d": "Easy", "r": "Low", "w": "When the main thread's stack splits the only executable band, this lets the free run above the stack join the pool (about 880 MB instead of 560-630 MB). It costs the second region's size in memory." },
+        { "t": "Set swap-images = 1 with a swap-mb size", "d": "Medium", "r": "Low", "w": "Moves the sections of pure-x64 images to the swap tier's file once they are read, so they stop competing with code for the pool." },
+        { "t": "Set pool-low = 1", "d": "Medium", "r": "Medium", "w": "Puts the emulator's own code buffers in a free run below the executable window, leaving the whole pool for DLL copies. Costs that region's size in memory." }
+      ],
+      "a": [
+        "Don't expect the same pool size on every launch: iOS decides how much contiguous executable space you get.",
+        "Don't read a later 0xC0000017 as a separate bug: this exhaustion is the reason the load failed."
+      ]
+    },
+    {
+      "id": "madeira-jit-pool-small",
+      "n": "Small JIT pool at launch",
+      "lang": "Wine",
+      "re": "no hole fits a (\\d+)MB pool|SMALL JIT POOL",
+      "flags": "i",
+      "s": "The largest executable band iOS offered at launch was smaller than the pool wanted ($1 MB), so the pool was shrunk before Wine started.",
+      "y": "Memory pressure at launch decides this: a band of the full size has to be free and contiguous, and iOS does not hand one out when the app is already large or fragmented.",
+      "f": [
+        { "t": "Relaunch Madeira before starting the game", "d": "Easy", "r": "Low", "w": "A fresher launch has more free address space, so the band can be full size." },
+        { "t": "Set pool-split = 1", "d": "Easy", "r": "Low", "w": "Lets the free run above the main thread's stack join the pool when the stack splits the only band." },
+        { "t": "Expect the limit on a big game", "d": "Easy", "r": "Low", "w": "A small pool is not a failure by itself; it only matters if a later [jit-pool] EXHAUSTED line shows the game needed more." }
+      ],
+      "a": [
+        "Don't treat this line alone as the cause of a crash: it is a launch condition, and many sessions run fine on a shrunk pool."
+      ]
+    },
+    {
+      "id": "madeira-pool-allocation-failed",
+      "n": "JIT pool could not be allocated",
+      "lang": "Wine",
+      "re": "JIT pool allocation FAILED",
+      "flags": "i",
+      "s": "Madeira could not allocate the executable pool at all, so it never started Wine and the game did not launch.",
+      "y": "No executable region of the required size and alignment was free when the session started. Fragmentation from an earlier session or overall memory pressure splits the bands iOS offers.",
+      "f": [
+        { "t": "Close apps and start the game again", "d": "Easy", "r": "Low", "w": "The pool is allocated per session, so freeing memory and relaunching is the direct fix." },
+        { "t": "If it repeats on every launch, restart the device", "d": "Easy", "r": "Low", "w": "That clears address-space fragmentation the app cannot clear itself." }
+      ],
+      "a": [
+        "Don't reinstall the game: Wine never started, so nothing in the game's own files is involved."
+      ]
+    },
+    {
+      "id": "madeira-dll-missing",
+      "n": "DLL not found while loading",
+      "lang": "Wine",
+      "re": "\\[dll-missing\\] L\"(?:[^\"]*\\\\)?([^\"\\\\]+\\.dll)\"",
+      "flags": "i",
+      "s": "Wine could not load $1, which the game or one of its runtime libraries asked for.",
+      "y": "The DLL is not in the game's folder or in the Wine prefix. The status on the same line says why: c0000135 means it was not found, c0000017 means memory ran out while loading it, and c000007b means it is the wrong bitness or the file is damaged.",
+      "f": [
+        { "t": "Install the game's runtime", "d": "Medium", "r": "Low", "w": "Visual C++ runtime and DirectX pieces are the usual ones: reinstall the game's redistributable step, or verify the game in Steam." },
+        { "t": "If the status is c0000017, look at the JIT pool", "d": "Easy", "r": "Low", "w": "Out of memory while mapping the DLL is a pool or memory-limit problem, not a missing file." },
+        { "t": "Ignore the harmless ones", "d": "Easy", "r": "Low", "w": "Madeira's session summary lists harmless missing DLLs separately; a single dll-missing line for an optional component does not stop a game." }
+      ],
+      "a": [
+        "Don't copy system DLLs between games' folders: it produces a wrong-bitness or damaged load and a different failure."
+      ]
+    },
+    {
+      "id": "madeira-wow-window",
+      "n": "32-bit guest window could not be reserved",
+      "lang": "Wine",
+      "re": "\\[wow-window\\] (?:main-process reserve FAILED|refused: map too small)",
+      "flags": "i",
+      "s": "A 32-bit program needs a 4 GB guest-memory window, and Madeira could not reserve it, so the program could not start.",
+      "y": "The free address space iOS gave the process was already used or too small for one contiguous 4 GB mapping, which happens when the executable pool sits inside the range the window needs.",
+      "f": [
+        { "t": "Relaunch Madeira and try again", "d": "Easy", "r": "Low", "w": "The window is reserved per session, so a fresher launch with more free space can succeed." },
+        { "t": "Set pool-split = 1", "d": "Medium", "r": "Low", "w": "Changes where the pool is placed, which is what usually leaves the 4 GB range free." },
+        { "t": "Send the [wow-window] lines", "d": "Easy", "r": "Low", "w": "They carry the status and the range that was refused, which is what a report needs." }
+      ],
+      "a": [
+        "Don't keep retrying without relaunching: the reservation fails the same way while the old mappings are still counted."
+      ]
+    },
+    {
+      "id": "madeira-no-footprint-refused",
+      "n": "Pool cannot be exempted from the memory limit",
+      "lang": "Wine",
+      "re": "\\[no-footprint\\] ([a-z0-9-]+): ALL \\d+ variants refused",
+      "flags": "i",
+      "s": "Every variant of the no-footprint trick for $1 was refused, so the pool stays counted against the memory limit iOS enforces.",
+      "y": "iOS refused each way Madeira tried to map the pool so it would not count in the app's footprint. Which variants are accepted depends on the device and the iOS build, not on a setting.",
+      "f": [
+        { "t": "Budget memory instead", "d": "Easy", "r": "Low", "w": "Assume the pool counts toward the limit and lower the game's graphics memory (vram-mb) and resolution before blaming the game." },
+        { "t": "Report the line as a device observation", "d": "Easy", "r": "Low", "w": "It records what this device allowed. Send the device model and iOS version with it; on another device the variants may be accepted." }
+      ],
+      "a": [
+        "Don't read it as a bug to fix: it is Madeira reporting a limit it hit on this device."
+      ]
+    },
+    {
+      "id": "madeira-avx-illegal",
+      "n": "Instruction this CPU does not have (0xC000001D)",
+      "lang": "Wine",
+      "re": "\\[exit-report\\] status=0xc000001d|Illegal instruction",
+      "flags": "i",
+      "s": "The program executed an instruction the emulated CPU does not report, and Windows ended it with 0xC000001D.",
+      "y": "Games compiled with AVX or AVX2 check the CPU first, but some use the instructions unconditionally or through a library that does.",
+      "f": [
+        { "t": "Turn AVX and AVX2 on", "d": "Easy", "r": "Low", "w": "Game details › Compatibility has AVX and AVX2 switches; enable them for this game and start it again." },
+        { "t": "Check what the game asks for", "d": "Easy", "r": "Low", "w": "If the game's own requirements list AVX2, the emulated CPU has to advertise it for the game to run at all." }
+      ],
+      "a": [
+        "Don't patch the game's executable to skip the check: enable the CPU features in Game details instead."
+      ]
+    },
+    {
+      "id": "madeira-crash-exit",
+      "n": "Program ended with 0xC0000005",
+      "lang": "Wine",
+      "re": "\\[exit-report\\] status=0xc0000005",
+      "flags": "i",
+      "s": "The game process ended with an access violation (0xC0000005).",
+      "y": "It read or wrote memory it may not. The detail is in the lines before this one: a Wine page fault, an AV EXEC, or an error the game handled itself and then exited on.",
+      "f": [
+        { "t": "Read the lines above the exit report", "d": "Easy", "r": "Low", "w": "The exit status alone says the process crashed, not where; the fault line above it names the address and the access." },
+        { "t": "Compare the session summary", "d": "Easy", "r": "Low", "w": "Madeira's session summary lists the crash and the missing DLLs for the same run, which is usually faster than reading the full log." }
+      ],
+      "a": []
+    },
+    {
+      "id": "madeira-wine-page-fault",
+      "n": "Wine page fault on $1 access",
+      "lang": "Wine",
+      "re": "wine: Unhandled page fault on (\\w+) access to ([0-9a-f]+) at address ([0-9a-f]+)",
+      "flags": "i",
+      "s": "The program did a $1 access at $3, aimed at memory $2, that Wine could not resolve, so the process ended.",
+      "y": "A null or freed pointer, or an access outside the region the game allocated. An address near zero means a null pointer; an address inside a real mapping means a lifetime or size bug in the game or in a library it loaded.",
+      "f": [
+        { "t": "Note whether the address is near zero", "d": "Easy", "r": "Low", "w": "An address like 00000030 is a null or tiny pointer; a full address such as 00B57AA9 is a real mapping that the program did not own." },
+        { "t": "Check memory and the pool around the crash", "d": "Easy", "r": "Low", "w": "If the log also shows memory warnings or a small pool, the fault may be a failed allocation the game did not check." },
+        { "t": "Send the fault line with the game and build", "d": "Easy", "r": "Low", "w": "The access type, the target and the address are what a report needs; the thread id alone is not useful." }
+      ],
+      "a": [
+        "Don't assume the address is a game address: code addresses move between runs under JIT."
+      ]
+    },
+    {
+      "id": "madeira-jetsam",
+      "n": "iOS ended Madeira for memory",
+      "lang": "Wine",
+      "re": "Madeira is closing \\(iOS asked it to end\\)|received a memory warning|jetsam",
+      "flags": "i",
+      "s": "iOS warned Madeira about memory and then asked it to end, which is iOS's memory limit acting on the app, not the game crashing.",
+      "y": "The game, the JIT pool and the Wine prefix together passed what iOS allows this app. The last memory sample in the log shows how close it got to the limit.",
+      "f": [
+        { "t": "Lower the graphics memory first", "d": "Easy", "r": "Low", "w": "vram-mb and the game's own texture settings are the largest levers that do not cost compatibility." },
+        { "t": "Use the swap tier for images", "d": "Medium", "r": "Low", "w": "swap-images = 1 with a swap-mb size moves pure-x64 image sections out of the counted footprint." },
+        { "t": "Close other apps before playing", "d": "Easy", "r": "Low", "w": "The limit is shared with everything else running, so a fresh launch with fewer apps has more room." }
+      ],
+      "a": [
+        "Don't read it as a game bug: nothing in the game's own code failed."
+      ]
+    },
+    {
+      "id": "madeira-thermal-cap",
+      "n": "Frame rate capped for heat",
+      "lang": "Wine",
+      "re": "\\[thermal-cap\\]",
+      "flags": "i",
+      "s": "The device got hot, so Madeira capped the frame rate to stop iOS from throttling harder.",
+      "y": "Sustained load with the screen and the GPU active pushed the device into the serious or critical thermal state, and the cap follows in steps.",
+      "f": [
+        { "t": "Expect the lower frame rate", "d": "Easy", "r": "Low", "w": "The cap is a deliberate trade: a steady lower rate instead of a device that throttles unpredictably." },
+        { "t": "Give the device room to cool", "d": "Easy", "r": "Low", "w": "Take the case off, keep it out of the sun and off a blanket; the cap lifts when the thermal state comes back to nominal." }
+      ],
+      "a": [
+        "Don't read the lower frame rate as a compatibility failure: the game is still running."
+      ]
+    },
+    {
+      "id": "madeira-dock-start",
+      "n": "Madeira Dock could not start the program",
+      "lang": "Wine",
+      "re": "\\[dock-start-program\\][^\\n]* failed: ([^\\n]+)",
+      "flags": "i",
+      "s": "Madeira Dock asked Steam to start the game and the start did not happen: $1",
+      "y": "The launch entry Steam reports for this app did not match a program in the prefix, or Steam itself was not running far enough to accept the request.",
+      "f": [
+        { "t": "Check the game's launch options in Steam", "d": "Medium", "r": "Low", "w": "If the game's launch entry changed, Madeira Dock cannot map it to a program; set launch option 0 (direct) in Game details to start the game's own executable." },
+        { "t": "Start the game from Steam once", "d": "Easy", "r": "Low", "w": "A first manual start lets Steam finish its own setup, after which the Dock's request usually succeeds." }
+      ],
+      "a": [
+        "Don't read this as a Wine failure: Wine may never have been asked to start the program."
+      ]
+    },
+    {
+      "id": "madeira-boot-failed",
+      "n": "Guest boot failed at $1",
+      "lang": "Wine",
+      "re": "BOOT FAILED '([^']+)'",
+      "flags": "i",
+      "s": "The guest boot stopped at the step named $1, before the game could run.",
+      "y": "One setup step refused its precondition: a memory range that could not be reserved, a helper that did not answer, or a file the prefix expects. The step name in the message is the part to look at.",
+      "f": [
+        { "t": "Look up the step named in the message", "d": "Easy", "r": "Low", "w": "Each step name maps to one check Madeira makes at boot; the lines just above the failure say what that check saw." },
+        { "t": "Relaunch Madeira before the game", "d": "Easy", "r": "Low", "w": "Most boot steps depend on free address space or a fresh helper, so a clean launch fixes the transient ones." }
+      ],
+      "a": [
+        "Don't reinstall the game for a boot failure: the game never started."
+      ]
+    }
+  ]
+}

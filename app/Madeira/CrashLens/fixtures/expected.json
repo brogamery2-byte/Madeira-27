@@ -1,0 +1,129 @@
+{
+  "note": "Each fixture is one session fragment. 'pattern' is the pattern id the Madeira pack must select for it, or null when the pack must stay silent. 'stock' is what the unmodified CrashLens engine does with the same text: null everywhere, because no line matches its exception rule and its classifier names no language it has patterns for. 'verbatim_in' means every non-empty fixture line must appear in that file, so the fixture is copied from a real report rather than invented.",
+  "fixtures": [
+    {
+      "file": "satisfactory-exec-fault.log",
+      "pattern": "madeira-exec-fault",
+      "stock": null,
+      "verbatim_in": "docs/compatibility/satisfactory-iphone.md",
+      "source": "Satisfactory on iPhone 13 Pro Max, 0xC0000005 after the splash, crash signature block"
+    },
+    {
+      "file": "satisfactory-config-only.log",
+      "pattern": null,
+      "stock": null,
+      "verbatim_in": "docs/compatibility/satisfactory-iphone.md",
+      "source": "Satisfactory game config dump from the same report; a settings list is not a failure"
+    },
+    {
+      "file": "beamng-no-footprint.log",
+      "pattern": "madeira-no-footprint-refused",
+      "stock": null,
+      "verbatim_in": "docs/compatibility/beamng-drive-iphone.md",
+      "source": "BeamNG.drive on iPhone 13 Pro Max, iOS ended Madeira, pool alias refusal line"
+    },
+    {
+      "file": "beamng-config-only.log",
+      "pattern": null,
+      "stock": null,
+      "verbatim_in": "docs/compatibility/beamng-drive-iphone.md",
+      "source": "BeamNG.drive game config dump; must not be reported as a failure"
+    },
+    {
+      "file": "thunk-wedge.log",
+      "pattern": "madeira-thunk-wedge",
+      "stock": null,
+      "source": "WEDGE line in build/ntdll-unix/signal_arm64_ios.c, with the slot line that follows it"
+    },
+    {
+      "file": "exec-recover-refused.log",
+      "pattern": "madeira-exec-recover-refused",
+      "stock": null,
+      "source": "exec-recover format in build/ntdll-unix/signal_arm64_ios.c"
+    },
+    {
+      "file": "jit-pool-exhausted.log",
+      "pattern": "madeira-jit-pool-exhausted",
+      "stock": null,
+      "source": "jit-pool EXHAUSTED formats in build/ntdll-unix/virtual_ios.c"
+    },
+    {
+      "file": "jit-pool-small.log",
+      "pattern": "madeira-jit-pool-small",
+      "stock": null,
+      "source": "pool shrink message in app/Madeira/StikJITHelper.swift"
+    },
+    {
+      "file": "pool-allocation-failed.log",
+      "pattern": "madeira-pool-allocation-failed",
+      "stock": null,
+      "source": "app/Madeira/ContentView.swift boot failure for the JIT pool"
+    },
+    {
+      "file": "dll-missing-vcruntime.log",
+      "pattern": "madeira-dll-missing",
+      "stock": null,
+      "source": "err:module:load_dll dll-missing format, status field as read by app/Madeira/LogSummary.swift"
+    },
+    {
+      "file": "dll-missing-oom.log",
+      "pattern": "madeira-dll-missing",
+      "stock": null,
+      "source": "same format with status=c0000017 (out of memory while loading)"
+    },
+    {
+      "file": "wow-window-reserve.log",
+      "pattern": "madeira-wow-window",
+      "stock": null,
+      "source": "wow-window reserve failure as read by app/Madeira/LogSummary.swift"
+    },
+    {
+      "file": "wine-page-fault.log",
+      "pattern": "madeira-wine-page-fault",
+      "stock": null,
+      "source": "wine: Unhandled page fault format quoted in app/Madeira/LogSummary.swift"
+    },
+    {
+      "file": "exit-report-avx.log",
+      "pattern": "madeira-avx-illegal",
+      "stock": null,
+      "source": "exit report written by app/Madeira/Library.swift with status=0xc000001d"
+    },
+    {
+      "file": "exit-report-access-violation.log",
+      "pattern": "madeira-crash-exit",
+      "stock": null,
+      "source": "exit report written by app/Madeira/Library.swift with status=0xc0000005"
+    },
+    {
+      "file": "jetsam-closing.log",
+      "pattern": "madeira-jetsam",
+      "stock": null,
+      "source": "memory warning and closing line described in docs/compatibility/beamng-drive-iphone.md"
+    },
+    {
+      "file": "thermal-cap.log",
+      "pattern": "madeira-thermal-cap",
+      "stock": null,
+      "source": "thermal-cap format in app/Madeira/FPSOverlay.swift"
+    },
+    {
+      "file": "dock-start-failed.log",
+      "pattern": "madeira-dock-start",
+      "stock": null,
+      "source": "dock-start-program failure format in app/Madeira/ContentView.swift"
+    },
+    {
+      "file": "boot-failed.log",
+      "pattern": "madeira-boot-failed",
+      "stock": null,
+      "source": "BOOT FAILED step format quoted in app/Madeira/DockInstallers.swift"
+    },
+    {
+      "file": "clean-session.log",
+      "pattern": null,
+      "stock": null,
+      "source": "a session that reached the splash and exited normally; the pack must not invent a failure for it"
+    }
+  ]
+}

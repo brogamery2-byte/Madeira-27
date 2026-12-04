@@ -1,0 +1,2 @@
+err:module:load_dll failed to load L"C:\windows\system32\d3d11.dll" status=c0000017
+[jit-pool] EXHAUSTED (image 0x105200000+0x2d4000): want=0x1e0000 bump=0x35a0000/0x3800000 tail_resv=0x0 freelist=0 — FAILING the load (was: silent BUS loop)

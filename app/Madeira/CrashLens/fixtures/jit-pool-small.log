@@ -1,0 +1,2 @@
+ml1036: no hole fits a 896MB pool — SHRINKING to 640MB
+JIT pool: RX=0x105200000 size=640 MB (wanted 896 MB)

@@ -1,0 +1,3 @@
+[device-load] thermal=serious low-power=0 capture=0 battery=0.42
+memory warning: 3423 MB in use before iOS ends Madeira
+Madeira is closing (iOS asked it to end)

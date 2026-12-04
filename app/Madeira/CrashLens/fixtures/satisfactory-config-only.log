@@ -1,0 +1,10 @@
+env.MADEIRA_EC_HOOK_TRACE = 0
+env.MADEIRA_SWAP_MIN_KB = 64
+env.MADEIRA_X64_IMAGE_NOCOPY = 1
+pool-split = 1
+rp-carry = 1
+rp-discard = 1
+swap-images = 1
+swap-mb = 8192
+swap-mode = 2
+vram-mb = 768

@@ -1,0 +1,3 @@
+[device-load] thermal=nominal low-power=0 capture=0 battery=0.88
+Game is presenting (#1, splash) — early detach in 0s
+[exit-report] status=0x0

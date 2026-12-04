@@ -1,0 +1,1 @@
+[exec-recover] pg=0x100020000 fault=0x1000234a0 mprotect_rx=-1(errno=13) reuse-cancel=0 retry#1 code-page

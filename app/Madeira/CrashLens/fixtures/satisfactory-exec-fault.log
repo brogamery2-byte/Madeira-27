@@ -1,0 +1,3 @@
+AV EXEC of 30 (code c0000005, addr 0x30)
+[thunk-slot] WEDGE pc=0x30 lr_exec=0x30 lr_va=0x0 x0=0xc0000144
+[thunk-slot] exec-relative slot @0x51480 UNREADABLE
