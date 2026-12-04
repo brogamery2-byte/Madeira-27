@@ -1,0 +1,45 @@
+diff --git a/src/analyzer/classifier.ts b/src/analyzer/classifier.ts
+index 07a00e9..3fb50cd 100644
+--- a/src/analyzer/classifier.ts
++++ b/src/analyzer/classifier.ts
+@@ -1,8 +1,12 @@
+ import type { ExcLine, Language, StackFrame } from './types.js';
++import PACK from './madeira-pack.js';
++
++/** Madeira's Wine gate, from the pack's own language regex: one source of truth with the JSON. */
++const WINE = new RegExp(PACK.meta.language.re);
+ 
+ /** Deterministic language detection from exception names, frames and well-known phrases. */
+ export function classify(text: string, excs: ExcLine[], frames: StackFrame[]): Language{const names=excs.map(e=>e.name).join(' ');let language: Language='Unknown';
+- if(/^(fatal|error): |\[(remote )?rejected\]|CONFLICT \(|Permission denied \(publickey\)|Authentication failed|detached HEAD|Automatic merge failed/m.test(text)&&!/Exception|Traceback/.test(text))language='Git';
++ if(WINE.test(text))language='Wine'; else if(/^(fatal|error): |\[(remote )?rejected\]|CONFLICT \(|Permission denied \(publickey\)|Authentication failed|detached HEAD|Automatic merge failed/m.test(text)&&!/Exception|Traceback/.test(text))language='Git';
+  else if(/undefined reference to|[Ss]egmentation fault|SIGSEGV|ld returned \d+|fatal error: [^\n]*No such file or directory|error: (?:'[^']+' undeclared|unknown type name|implicit declaration of function)/.test(text))language='C/C++';
+  else if(/Traceback \(most recent call last\)|No module named|\b(ModuleNotFound|Import|Key|Index|Attribute|FileNotFound|Permission|Memory)Error\b/.test(text)&&!/\.java:\d+/.test(text))language='Python';
+  else if(frames.some(f=>f.language==='Java')||/\bjava\.[a-z]|\.java:\d+|(Exception|Error)\b.*\bnet\.minecraft|Fabric Loader|GLFW error|\[(?:Render thread|main|Server thread)\/(?:INFO|WARN|ERROR|FATAL)\]|Mod resolution failed|Incompatible mods found|mandatory dependencies/.test(text)||/(?:[a-z]+\.)+[A-Z]\w*(Exception|Error)/.test(names))language='Java';
+diff --git a/src/analyzer/patterns.ts b/src/analyzer/patterns.ts
+index 5aab050..607f9f1 100644
+--- a/src/analyzer/patterns.ts
++++ b/src/analyzer/patterns.ts
+@@ -1,4 +1,5 @@
+ import type { ErrorPattern, ExcLine, Explanation, Fix } from './types.js';
++import PACK from './madeira-pack.js';
+ 
+ /** Pattern database. Fix titles/text may use $1 for the first capture group of `re`. */
+ const F=(t: string,d: string,r: string,w: string,c?: string): Fix=>({t,d,r,w,c});
+@@ -107,3 +108,6 @@ f:[F('Include or declare it','Easy','Low','Add the header that declares the name
+ export const GEN=(e?: ExcLine): Explanation=>({id:'generic',n:e?e.name.split('.').pop()??e.name:'Error',s:e?`The program raised ${e.name}${e.msg?': '+e.msg:''}.`:'An error was reported.',y:"CrashLens has no specific rule for this error, so only the exception type and stack trace were used.",
+ f:[F('Open the first frame in your own code','Easy','Low','Skip library frames and inspect that line and its inputs.'),F('Search the exact message','Easy','Low','Search the message text without paths, ids or timestamps.')],a:[]});
+ 
++// Madeira's pattern pack, appended after the built-ins in the pack's own order:
++// analyze() takes the first match, so a Madeira rule never runs before a built-in one.
++P.push(...PACK.patterns.map((x: { re: string; flags?: string }) => ({ ...x, re: new RegExp(x.re, x.flags || '') })));
+diff --git a/src/analyzer/types.ts b/src/analyzer/types.ts
+index 7c05275..8ca2643 100644
+--- a/src/analyzer/types.ts
++++ b/src/analyzer/types.ts
+@@ -1,4 +1,4 @@
+-export type Language = 'Java' | 'Python' | 'JavaScript' | 'C/C++' | 'Git' | 'Unknown';
++export type Language = 'Wine' | 'Java' | 'Python' | 'JavaScript' | 'C/C++' | 'Git' | 'Unknown';
+ export interface StackFrame { language: string; file?: string; line?: number; column?: number; function?: string; className?: string; n: number }
+ export interface ExcLine { n: number; name: string; msg: string; caused: boolean }
+ export interface Mod { id: string; version: string }

@@ -186,8 +186,10 @@ struct SettingsPageView: View {
                 Toggle("Extended logging", isOn: $input.diagnostics)
                 // ClaudeHelp.swift: the fixes guide, logs and madeira.cfg to a chat.
                 ClaudeHelpButton(entry: nil)
+                // CrashLens.swift: the last session log through CrashLens' rules, on the device.
+                CrashLensButton()
             } header: { Text("Diagnostics") } footer: {
-                Text("Get Help from Claude shares a guide to known fixes, the last logs and madeira.cfg. For one game's config too, use the button on its Game details page.")
+                Text("Get Help from Claude shares a guide to known fixes, the last logs and madeira.cfg. For one game's config too, use the button on its Game details page. Analyze last session reads the last log with CrashLens' offline rules and says what Madeira's own error lines mean; nothing leaves the device.")
             }
             Section {
                 Button("All settings") { sheet = .allSettings }

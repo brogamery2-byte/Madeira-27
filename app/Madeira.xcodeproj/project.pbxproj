@@ -192,6 +192,9 @@
 		A1009C01 /* GameSetupShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2009C01 /* GameSetupShare.swift */; };
 		A1009C04 /* SteamAchievements.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2009C04 /* SteamAchievements.swift */; };
 		A100CA01 /* ClaudeHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200CA01 /* ClaudeHelp.swift */; };
+		A1000CA2 /* CrashLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000CA2 /* CrashLens.swift */; };
+		A1000CA3 /* CrashLens/crashlens-engine.js in Resources */ = {isa = PBXBuildFile; fileRef = A2000CA3 /* CrashLens/crashlens-engine.js */; };
+		A1000CA4 /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000CA4 /* JavaScriptCore.framework */; };
 		A1000208 /* GameProfiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000208 /* GameProfiles.swift */; };
 		A1000911 /* GameRecommendations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000911 /* GameRecommendations.swift */; };
 		A1000912 /* GameRecommendationsApply.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000912 /* GameRecommendationsApply.swift */; };
@@ -488,6 +491,9 @@
 		A2009C01 /* GameSetupShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameSetupShare.swift; sourceTree = "<group>"; };
 		A2009C04 /* SteamAchievements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SteamAchievements.swift; sourceTree = "<group>"; };
 		A200CA01 /* ClaudeHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeHelp.swift; sourceTree = "<group>"; };
+		A2000CA2 /* CrashLens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrashLens.swift; sourceTree = "<group>"; };
+		A2000CA3 /* CrashLens/crashlens-engine.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "CrashLens/engine/crashlens-engine.js"; sourceTree = "<group>"; };
+		A2000CA4 /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		A2000208 /* GameProfiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameProfiles.swift; sourceTree = "<group>"; };
 		A2000911 /* GameRecommendations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameRecommendations.swift; sourceTree = "<group>"; };
 		A2000912 /* GameRecommendationsApply.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameRecommendationsApply.swift; sourceTree = "<group>"; };
@@ -589,6 +595,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				33A1199863C98CF2679931F9 /* Foundation.framework in Frameworks */,
+				A1000CA4 /* JavaScriptCore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -731,6 +738,9 @@
 				A2009C01 /* GameSetupShare.swift */,
 				A2009C04 /* SteamAchievements.swift */,
 				A200CA01 /* ClaudeHelp.swift */,
+				A2000CA2 /* CrashLens.swift */,
+				A2000CA3 /* CrashLens/crashlens-engine.js */,
+				A2000CA4 /* JavaScriptCore.framework */,
 				A2000208 /* GameProfiles.swift */,
 				A2000911 /* GameRecommendations.swift */,
 				A2000912 /* GameRecommendationsApply.swift */,
@@ -1017,6 +1027,7 @@
 				A1000910 /* Assets.xcassets in Resources */,
 				B1000004 /* madeira-jit.js in Resources */,
 				B100CA02 /* Give-to-Claude-with-log-and-cfg.txt in Resources */,
+				A1000CA3 /* CrashLens/crashlens-engine.js in Resources */,
 				B1000051 /* Madeira JIT.shortcut in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1196,6 +1207,7 @@
 				A1009C01 /* GameSetupShare.swift in Sources */,
 				A1009C04 /* SteamAchievements.swift in Sources */,
 				A100CA01 /* ClaudeHelp.swift in Sources */,
+				A1000CA2 /* CrashLens.swift in Sources */,
 				A1000208 /* GameProfiles.swift in Sources */,
 				A1000911 /* GameRecommendations.swift in Sources */,
 				A1000912 /* GameRecommendationsApply.swift in Sources */,
