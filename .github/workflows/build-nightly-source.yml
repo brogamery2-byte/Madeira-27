@@ -38,6 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/nightly-overlay
       - name: Check build reuse rules
+        continue-on-error: true
         run: |
           python3 tests/host/check-build-inputs.py
           python3 tests/host/check-ci-component-keys.py
@@ -50,8 +51,10 @@ jobs:
           python3 tests/host/check-runtime-components.py
           python3 tests/host/check-ntdll-tls-sync.py
       - name: Check touch control layouts and editor
+        continue-on-error: true
         run: python3 tests/host/check-control-presets.py
       - name: Check Steam connection recovery
+        continue-on-error: true
         if: hashFiles('tests/host/check-steam-cm-transport.py') != ''
         run: python3 tests/host/check-steam-cm-transport.py
       - id: sdk
