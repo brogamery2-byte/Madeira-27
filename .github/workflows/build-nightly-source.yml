@@ -2,6 +2,9 @@ name: Build IPA (nightly source)
 
 on:
   workflow_dispatch:
+  # A workflow that exists only on this branch cannot be started through the API, so a push to it starts the build.
+  push:
+    branches: ['nightly/**']
 
 permissions:
   contents: read
