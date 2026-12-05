@@ -1,0 +1,12 @@
+--- a/dxmt/build-arm64ec-win.txt
++++ b/dxmt/build-arm64ec-win.txt
+@@ -13,3 +13,9 @@
+ cpu_family = 'aarch64'
+ cpu = 'aarch64'
+ endian = 'little'
++
++[built-in options]
++# llvm-mingw 20260421's libmingwex (crt/chpe.S) and Wine's libwinecrt0 (arm64ec.c) both define
++# __icall_helper_arm64ec; the two are the same helper, so the first definition may stand.
++c_link_args = ['-Wl,--allow-multiple-definition']
++cpp_link_args = ['-Wl,--allow-multiple-definition']
