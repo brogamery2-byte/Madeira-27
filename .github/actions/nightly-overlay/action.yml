@@ -25,6 +25,8 @@ runs:
           rm -rf "$d"
           mv "$src/$d" "$d"
         done
+        # The zip's tools/build/build-wine.sh is a two-line wrapper around ~/madeira-shims/stages/build-wine-linux.sh (a Linux
+        # build on its author's machine, not committed), so main's build-wine.sh is kept too.
         # Nothing is deleted: the built Windows programs and libraries that only camhoc's main has (the zip leaves built
         # files out, and the "windows" runtime component reads them) stay. Four paths are not taken from the zip: its
         # moltenvk step calls a helper script ($HOME/madeira-shims) that exists only on its author's machine, and its
@@ -32,7 +34,8 @@ runs:
         # keep the build scripts and patches of camhoc's main, which build on GitHub.
         rsync -a --exclude=/.git --exclude=/FEX --exclude=/wine --exclude=/dxmt --exclude=/madeira-dock \
           --exclude=/build/mesa-ios --exclude=/build/moltenvk-ios \
-          --exclude=/tools/build/build-runtime-component.sh --exclude=/tools/build/prepare-graphics.sh "$src/" ./
+          --exclude=/tools/build/build-runtime-component.sh --exclude=/tools/build/prepare-graphics.sh \
+          --exclude=/tools/build/build-wine.sh "$src/" ./
         # The zip's .github comes along (rsync only adds and replaces, so this workflow and action stay): the tests
         # in tests/host read .github/workflows/build.yml and must see the one they were written for.
         rm -rf "$work" "$RUNNER_TEMP/nightly-src.zip"
