@@ -60,6 +60,20 @@ runs:
                 if archs is not None and arch not in archs and not any('$(' in a for a in archs):
                     print('pruned', path, '(wine builds it only for', ' '.join(archs) + ')')
                     path.unlink()
+        # The build checks that every Wine builtin in the farm has a lowercase file name (X3DAudio1_7.dll in main's farm
+        # does not). Rename in two steps: the file system of a Mac runner ignores case.
+        for arch in ('arm64ec', 'aarch64'):
+            farm = pathlib.Path('app/Madeira', arch + '-windows')
+            for path in sorted(farm.glob('*')):
+                if path.is_file() and path.name != path.name.lower():
+                    low = path.with_name(path.name.lower())
+                    tmp = path.with_name(path.name + '.renaming')
+                    path.rename(tmp)
+                    if low.exists():
+                        tmp.unlink()
+                    else:
+                        tmp.rename(low)
+                    print('lowercased', path.name)
         PY
         # This fork's changes, in order.
         for p in fork-patches/*.patch; do
