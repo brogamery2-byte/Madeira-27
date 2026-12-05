@@ -42,7 +42,7 @@ runs:
         # The built Windows files that stay from camhoc's main were built with an older Wine. build/windows-runtime/targets.py
         # picks the Wine modules to rebuild from the file names in app/Madeira/<arch>-windows, so a file the nightly's Wine
         # no longer builds for that arch (crtdll.dll: its Makefile.in says ENABLE_ARCHS = i386) would ask make for a rule
-        # that does not exist. Drop such files: the nightly's own farm does not have them either.
+        # that does not exist (a value such as $(PE_ARCHS) is a make variable, not a limit, and is left alone). Drop such files: the nightly's own farm does not have them either.
         python3 - <<'PY'
         import re, pathlib
         mods = {}
@@ -57,7 +57,7 @@ runs:
         for arch in ('arm64ec', 'aarch64'):
             for path in sorted(pathlib.Path('app/Madeira', arch + '-windows').glob('*')):
                 archs = mods.get(path.name.lower())
-                if archs is not None and arch not in archs:
+                if archs is not None and arch not in archs and not any('$(' in a for a in archs):
                     print('pruned', path, '(wine builds it only for', ' '.join(archs) + ')')
                     path.unlink()
         PY
