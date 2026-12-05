@@ -39,6 +39,28 @@ runs:
         # The zip's .github comes along (rsync only adds and replaces, so this workflow and action stay): the tests
         # in tests/host read .github/workflows/build.yml and must see the one they were written for.
         rm -rf "$work" "$RUNNER_TEMP/nightly-src.zip"
+        # The built Windows files that stay from camhoc's main were built with an older Wine. build/windows-runtime/targets.py
+        # picks the Wine modules to rebuild from the file names in app/Madeira/<arch>-windows, so a file the nightly's Wine
+        # no longer builds for that arch (crtdll.dll: its Makefile.in says ENABLE_ARCHS = i386) would ask make for a rule
+        # that does not exist. Drop such files: the nightly's own farm does not have them either.
+        python3 - <<'PY'
+        import re, pathlib
+        mods = {}
+        for cat in ('dlls', 'programs'):
+            for mk in pathlib.Path('wine', cat).glob('*/Makefile.in'):
+                text = mk.read_text(errors='replace')
+                name = re.search(r'^MODULE\s*=\s*(\S+)', text, re.M)
+                if not name:
+                    continue
+                archs = re.search(r'^ENABLE_ARCHS\s*=\s*(.*)$', text, re.M)
+                mods[name[1].lower()] = archs[1].split() if archs else None
+        for arch in ('arm64ec', 'aarch64'):
+            for path in sorted(pathlib.Path('app/Madeira', arch + '-windows').glob('*')):
+                archs = mods.get(path.name.lower())
+                if archs is not None and arch not in archs:
+                    print('pruned', path, '(wine builds it only for', ' '.join(archs) + ')')
+                    path.unlink()
+        PY
         # This fork's changes, in order.
         for p in fork-patches/*.patch; do
           git apply --whitespace=nowarn "$p"
