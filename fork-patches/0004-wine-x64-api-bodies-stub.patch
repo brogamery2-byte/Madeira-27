@@ -1,0 +1,10 @@
+--- /dev/null
++++ b/wine/dlls/ntdll/x64_api_bodies.c
+@@ -0,0 +1,7 @@
++/* Madeira 27 fork: the Madeira Nightly 0.2.189 source zip leaves this file out (it was not tracked in the author's
++ * wine tree), but loader.c includes it and calls madeira_x64_api_bodies_install() when MADEIRA_X64_API_BODIES is
++ * set. That feature is off by default in the nightly, so an empty install keeps the default behaviour. */
++
++static void madeira_x64_api_bodies_install(void)
++{
++}
