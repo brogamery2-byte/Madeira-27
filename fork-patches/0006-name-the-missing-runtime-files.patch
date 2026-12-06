@@ -1,0 +1,12 @@
+--- a/tools/build/runtime-components.py
++++ b/tools/build/runtime-components.py
+@@ -162,7 +162,8 @@
+         required |= {p.removeprefix('app/Madeira/') for p in git('ls-files', 'app/Madeira').splitlines()
+                      if owns(name, p.removeprefix('app/Madeira/'))}
+     if not isinstance(files, dict) or not required <= files.keys():
+-        raise ValueError(f'{name}: required runtime files are missing')
++        gone = sorted(required - set(files)) if isinstance(files, dict) else ['(files is not a dict)']
++        raise ValueError(f'{name}: required runtime files are missing ({len(gone)}): ' + ', '.join(gone[:60]))
+     farms = {'arm64ec-windows': {}, 'aarch64-windows': {}}
+     for path, sha in files.items():
+         safe_path(path)
