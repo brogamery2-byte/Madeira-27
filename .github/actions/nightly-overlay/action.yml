@@ -1,0 +1,118 @@
+name: Overlay the Madeira nightly source
+description: >
+  Replaces the checkout's source with the Madeira Nightly 0.2.189 source camhoc shared (hosted as a release of this fork), applies this
+  fork's patches (fork-patches/*.patch) and records the result as a commit, so the cache keys that read
+  git trees and pins (git rev-parse HEAD:FEX and HEAD^{tree}) follow the real contents.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        url="https://github.com/brogamery2-byte/Madeira-27/releases/download/source-0.2.189/Madeira.Nightly.0.2.189.source.zip"
+        work="$RUNNER_TEMP/nightly-src"
+        rm -rf "$work"; mkdir -p "$work"
+        curl -fL --retry 5 --retry-delay 5 -o "$RUNNER_TEMP/nightly-src.zip" "$url"
+        unzip -q "$RUNNER_TEMP/nightly-src.zip" 'Madeira Nightly 0.2.189 source/Madeira/*' -d "$work"
+        src="$work/Madeira Nightly 0.2.189 source/Madeira"
+        # The zip keeps read-only folders, and a folder that cannot be written cannot be moved.
+        chmod -R u+rwX "$src"
+        git config advice.addEmbeddedRepo false
+        # The native sources replace the submodules. Each stays its own git repository, as a submodule
+        # checkout is: the build scripts run `git -C <folder> apply` to tell whether a patch is already in.
+        for d in FEX wine dxmt madeira-dock; do
+          git rm -q --cached -f "$d" 2>/dev/null || true
+          rm -rf "$d"
+          mv "$src/$d" "$d"
+        done
+        # The zip's tools/build/build-wine.sh is a two-line wrapper around ~/madeira-shims/stages/build-wine-linux.sh (a Linux
+        # build on its author's machine, not committed), so main's build-wine.sh is kept too.
+        # Nothing is deleted: the built Windows programs and libraries that only camhoc's main has (the zip leaves built
+        # files out, and the "windows" runtime component reads them) stay. Four paths are not taken from the zip: its
+        # moltenvk step calls a helper script ($HOME/madeira-shims) that exists only on its author's machine, and its
+        # Mesa patches for kosmickrisp do not apply to the Mesa version its own script downloads, so those components
+        # keep the build scripts and patches of camhoc's main, which build on GitHub.
+        rsync -a --exclude=/.git --exclude=/FEX --exclude=/wine --exclude=/dxmt --exclude=/madeira-dock \
+          --exclude=/build/mesa-ios --exclude=/build/moltenvk-ios \
+          --exclude=/tools/build/prepare-graphics.sh \
+          --exclude=/tools/build/build-wine.sh "$src/" ./
+        # The zip's .github comes along (rsync only adds and replaces, so this workflow and action stay): the tests
+        # in tests/host read .github/workflows/build.yml and must see the one they were written for.
+        rm -rf "$work" "$RUNNER_TEMP/nightly-src.zip"
+        # The zip's build-runtime-component.sh knows the winemetalgl component. Its moltenvk case runs
+        # $HOME/madeira-shims/moltenvk-from-release.sh, which exists only on its author's machine: use the public recipe
+        # (prepare-graphics.sh, kept from camhoc's main) for that one line.
+        python3 - <<'PY'
+        import pathlib
+        p = pathlib.Path('tools/build/build-runtime-component.sh')
+        text = p.read_text()
+        old = 'moltenvk) bash "$HOME/madeira-shims/moltenvk-from-release.sh" ;;'
+        assert old in text, 'moltenvk line not found'
+        p.write_text(text.replace(old, 'moltenvk) bash "$ROOT/tools/build/prepare-graphics.sh" "$1" ;;'))
+        PY
+        # The built Windows files that stay from camhoc's main were built with an older Wine. build/windows-runtime/targets.py
+        # picks the Wine modules to rebuild from the file names in app/Madeira/<arch>-windows, so a file the nightly's Wine
+        # no longer builds for that arch (crtdll.dll: its Makefile.in says ENABLE_ARCHS = i386) would ask make for a rule
+        # that does not exist (a value such as $(PE_ARCHS) is a make variable, not a limit, and is left alone). Drop such files: the nightly's own farm does not have them either.
+        python3 - <<'PY'
+        import re, pathlib
+        mods = {}
+        for cat in ('dlls', 'programs'):
+            for mk in pathlib.Path('wine', cat).glob('*/Makefile.in'):
+                text = mk.read_text(errors='replace')
+                name = re.search(r'^MODULE\s*=\s*(\S+)', text, re.M)
+                if not name:
+                    continue
+                archs = re.search(r'^ENABLE_ARCHS\s*=\s*(.*)$', text, re.M)
+                mods[name[1].lower()] = archs[1].split() if archs else None
+        for arch in ('arm64ec', 'aarch64'):
+            for path in sorted(pathlib.Path('app/Madeira', arch + '-windows').glob('*')):
+                archs = mods.get(path.name.lower())
+                if archs is not None and arch not in archs and not any('$(' in a for a in archs):
+                    print('pruned', path, '(wine builds it only for', ' '.join(archs) + ')')
+                    path.unlink()
+        # The build checks that every Wine builtin in the farm has a lowercase file name (X3DAudio1_7.dll in main's farm
+        # does not). Rename in two steps: the file system of a Mac runner ignores case.
+        for arch in ('arm64ec', 'aarch64'):
+            farm = pathlib.Path('app/Madeira', arch + '-windows')
+            for path in sorted(farm.glob('*')):
+                if path.is_file() and path.name != path.name.lower():
+                    low = path.with_name(path.name.lower())
+                    tmp = path.with_name(path.name + '.renaming')
+                    path.rename(tmp)
+                    if low.exists():
+                        tmp.unlink()
+                    else:
+                        tmp.rename(low)
+                    print('lowercased', path.name)
+        PY
+        # build/windows-runtime/targets.py picks the Wine modules to build from the file names in the farm, and the
+        # component's required list (tools/build/runtime-components.json) must all exist afterwards. A required
+        # <arch>-windows file the farm lacks (d3dcompiler_47.dll) would never be built: add an empty file so its
+        # name is picked; the build replaces it with the real DLL.
+        python3 - <<'PY'
+        import json, pathlib
+        required = json.load(open('tools/build/runtime-components.json'))['windows']['required']
+        for rel in required:
+            path = pathlib.Path('app/Madeira', rel)
+            if rel.startswith(('arm64ec-windows/', 'aarch64-windows/')) and not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                print('placeholder', path)
+        PY
+        # This fork's changes, in order.
+        for p in fork-patches/*.patch; do
+          git apply --whitespace=nowarn "$p"
+          echo "applied $p"
+        done
+        # Fixed names and dates: every job must get the same commit hashes.
+        export GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@invalid GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@invalid
+        export GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:00:00Z"
+        for d in FEX wine dxmt madeira-dock; do
+          git -C "$d" init -q
+          git -C "$d" add -A -f
+          git -C "$d" commit -q --no-gpg-sign -m "Madeira Nightly 0.2.189 source"
+        done
+        git add -A
+        git commit -q --no-gpg-sign -m "Madeira Nightly 0.2.189 source with the fork patches"
+        echo "tree $(git rev-parse 'HEAD^{tree}')  FEX $(git rev-parse HEAD:FEX)  wine $(git rev-parse HEAD:wine)"

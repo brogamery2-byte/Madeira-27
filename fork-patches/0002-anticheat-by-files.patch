@@ -1,0 +1,168 @@
+--- /dev/null
++++ b/app/Madeira/AntiCheatFiles.swift
+@@ -0,0 +1,75 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// Copyright 2026 Madeira contributors
++// Madeira Converter Exception: see LICENSE-EXCEPTION.md
++
++import Foundation
++
++/// Finds the anti-cheat that comes with an installed game by its files, so a game is
++/// recognised whichever store it came from and without a list of titles. Only names are
++/// looked at (three levels of folders, at most 4000 entries): nothing is opened or run.
++enum AntiCheatFiles {
++    /// In order of how sure it is that the game cannot run: EA's anti-cheat first.
++    enum Kind: CaseIterable {
++        case ea, battlEye, easyAntiCheat
++
++        var name: String {
++            switch self {
++            case .ea: return "EA's anti-cheat"
++            case .battlEye: return "BattlEye"
++            case .easyAntiCheat: return "Easy Anti-Cheat"
++            }
++        }
++
++        /// What to tell the player, as plain text.
++        var note: String {
++            switch self {
++            case .ea:
++                return "This game uses EA's anti-cheat, which cannot run in Madeira. It may not start, or may close soon after it does."
++            case .battlEye, .easyAntiCheat:
++                return "This game includes \(name). It may not start in Madeira, or may close soon after it does."
++            }
++        }
++
++        /// Whether a file or folder name (lowercased) belongs to this anti-cheat: EA's launcher
++        /// and installer programs (EAAntiCheat.GameServiceLauncher.exe), BattlEye's folder and
++        /// BEClient/BEService files, and Easy Anti-Cheat's folder and setup programs.
++        func matches(name: String, isDirectory: Bool) -> Bool {
++            switch self {
++            case .ea: return !isDirectory && name.hasPrefix("eaanticheat")
++            case .battlEye: return name == "battleye" || name.hasPrefix("beclient") || name.hasPrefix("beservice")
++            case .easyAntiCheat: return name.hasPrefix("easyanticheat")
++            }
++        }
++    }
++
++    nonisolated static func detect(in folder: URL, maxDepth: Int = 3, maxEntries: Int = 4000) -> Kind? {
++        let fm = FileManager.default
++        var queue: [(url: URL, depth: Int)] = [(folder, 1)]
++        var found: Set<Kind> = []
++        var seen = 0
++        while !queue.isEmpty {
++            let current = queue.removeFirst()
++            guard let urls = try? fm.contentsOfDirectory(at: current.url, includingPropertiesForKeys: [.isDirectoryKey]) else { continue }
++            for url in urls {
++                seen += 1
++                if seen > maxEntries { return Kind.allCases.first { found.contains($0) } }
++                let name = url.lastPathComponent.lowercased()
++                let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
++                for kind in Kind.allCases where kind.matches(name: name, isDirectory: isDirectory) { found.insert(kind) }
++                if isDirectory, current.depth < maxDepth { queue.append((url, current.depth + 1)) }
++            }
++        }
++        return Kind.allCases.first { found.contains($0) }
++    }
++
++    /// detect(in:) remembered for a minute: a cell or a details page asks again at every redraw.
++    @MainActor private static var memo: [String: (kind: Kind?, at: Date)] = [:]
++
++    @MainActor static func cached(in folder: URL) -> Kind? {
++        let key = folder.path
++        if let known = memo[key], Date().timeIntervalSince(known.at) < 60 { return known.kind }
++        let kind = detect(in: folder)
++        memo[key] = (kind, Date())
++        return kind
++    }
++}
+--- a/app/Madeira/EAGames.swift
++++ b/app/Madeira/EAGames.swift
+@@ -30,6 +30,16 @@
+     static var antiCheatTitles: [String] { antiCheatTable.map(\.prefix) }
+ 
+     /// Off with `env.MADEIRA_EA_ANTICHEAT_WARNING = 0`.
++    /// A game with EA's anti-cheat: one on the table above, or an installed game whose own
++    /// folder holds EA's anti-cheat programs (a game not installed has no files to look at).
++    /// Off with `env.MADEIRA_EA_ANTICHEAT_WARNING = 0`, as the title check is.
++    @MainActor static func hasAntiCheat(_ item: EAItem) -> Bool {
++        guard SteamSignIn.flag("MADEIRA_EA_ANTICHEAT_WARNING", default: true) else { return false }
++        if hasAntiCheat(title: item.title) { return true }
++        guard let record = item.installed else { return false }
++        return AntiCheatFiles.cached(in: LibraryModel.drive.appendingPathComponent(record.folder)) == .ea
++    }
++
+     static func hasAntiCheat(title: String) -> Bool {
+         guard SteamSignIn.flag("MADEIRA_EA_ANTICHEAT_WARNING", default: true) else { return false }
+         let plain = title.replacingOccurrences(of: "™", with: "").replacingOccurrences(of: "®", with: "")
+@@ -289,7 +299,7 @@
+     /// The title, with a yellow warning sign before it for a game with EA's anti-cheat.
+     @ViewBuilder private func titleRow(_ font: Font, lines: Int) -> some View {
+         HStack(alignment: .firstTextBaseline, spacing: 4) {
+-            if EAGamesRules.hasAntiCheat(title: item.title) {
++            if EAGamesRules.hasAntiCheat(item) {
+                 Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(.yellow)
+                     .accessibilityLabel("May not run: uses EA's anti-cheat")
+             }
+@@ -421,7 +431,7 @@
+                             }
+                         }
+                         if let freeSpace { LabeledContent("Free space on this device", value: ByteCountFormatter.string(fromByteCount: freeSpace, countStyle: .file)) }
+-                        if EAGamesRules.hasAntiCheat(title: item.title) {
++                        if EAGamesRules.hasAntiCheat(item) {
+                             Label {
+                                 Text("This game uses EA's anti-cheat, which cannot run in Madeira. It may not start, or may close soon after it does.")
+                                     .font(.footnote)
+--- a/app/Madeira/Library.swift
++++ b/app/Madeira/Library.swift
+@@ -3911,6 +3911,16 @@
+                 Text("Shortcuts › Open URLs › paste › Add to Home Screen.")
+             }
+         }
++        if SteamSignIn.flag("MADEIRA_EA_ANTICHEAT_WARNING", default: true), !iniGameFolder.isEmpty,
++           let kind = AntiCheatFiles.cached(in: LibraryModel.drive.appendingPathComponent(iniGameFolder)) {
++            Section {
++                Label {
++                    Text(kind.note).font(.footnote)
++                } icon: {
++                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
++                }
++            }
++        }
+         if entry.steamAppID == nil && entry.desktop != true {
+             Section("Executable") { Text(entry.windowsPath).font(.caption.monospaced()).textSelection(.enabled) }
+             if model.entries.contains(where: { $0.id == entry.id }) { GameMoveSection(entry: $entry) }
+--- a/app/Madeira.xcodeproj/project.pbxproj
++++ b/app/Madeira.xcodeproj/project.pbxproj
+@@ -206,6 +206,7 @@
+ 		A1007C01 /* GPUCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2007C01 /* GPUCards.swift */; };
+ 		A1000914 /* LibraryPrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000914 /* LibraryPrefs.swift */; };
+ 		A1000990 /* GameIniFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000990 /* GameIniFiles.swift */; };
++		A1F0A012 /* AntiCheatFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F0A022 /* AntiCheatFiles.swift */; };
+ 		A1E1A001 /* IniSettingHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E1A001 /* IniSettingHelp.swift */; };
+ 		A1E1A003 /* UnityPlayerPrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E1A003 /* UnityPlayerPrefs.swift */; };
+ 		B1E1A002 /* game-config-folders.txt in Resources */ = {isa = PBXBuildFile; fileRef = B2E1A002 /* game-config-folders.txt */; };
+@@ -550,6 +551,7 @@
+ 		A2007C01 /* GPUCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUCards.swift; sourceTree = "<group>"; };
+ 		A2000914 /* LibraryPrefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPrefs.swift; sourceTree = "<group>"; };
+ 		A2000990 /* GameIniFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameIniFiles.swift; sourceTree = "<group>"; };
++		A2F0A022 /* AntiCheatFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntiCheatFiles.swift; sourceTree = "<group>"; };
+ 		A2E1A001 /* IniSettingHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IniSettingHelp.swift; sourceTree = "<group>"; };
+ 		A2E1A003 /* UnityPlayerPrefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnityPlayerPrefs.swift; sourceTree = "<group>"; };
+ 		B2E1A002 /* game-config-folders.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "game-config-folders.txt"; sourceTree = "<group>"; };
+@@ -840,6 +842,7 @@
+ 				A2007C01 /* GPUCards.swift */,
+ 				A2000914 /* LibraryPrefs.swift */,
+ 				A2000990 /* GameIniFiles.swift */,
++				A2F0A022 /* AntiCheatFiles.swift */,
+ 				A2E1A001 /* IniSettingHelp.swift */,
+ 				A2E1A003 /* UnityPlayerPrefs.swift */,
+ 				B2E1A002 /* game-config-folders.txt */,
+@@ -1372,6 +1375,7 @@
+ 				A1007C01 /* GPUCards.swift in Sources */,
+ 				A1000914 /* LibraryPrefs.swift in Sources */,
+ 				A1000990 /* GameIniFiles.swift in Sources */,
++				A1F0A012 /* AntiCheatFiles.swift in Sources */,
+ 				A1E1A001 /* IniSettingHelp.swift in Sources */,
+ 				A1E1A003 /* UnityPlayerPrefs.swift in Sources */,
+ 				A100D501 /* ModsCore.swift in Sources */,
