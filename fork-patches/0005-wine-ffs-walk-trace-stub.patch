@@ -1,0 +1,15 @@
+--- /dev/null
++++ b/wine/dlls/ntdll/ffs_walk_trace.c
+@@ -0,0 +1,12 @@
++/* Madeira 27 fork: the Madeira Nightly 0.2.189 source zip leaves this file out (it was not tracked in the author's
++ * wine tree). signal_arm64ec.c includes it and calls ffs_walk_trace_check(); loader.c sets madeira_ffs_walk_trace when
++ * MADEIRA_FFS_WALK_TRACE is on. That is a log-only trace, off by default in the nightly, so this stand-in does nothing
++ * and the default behaviour is the same. */
++
++LONG madeira_ffs_walk_trace;
++
++static void ffs_walk_trace_check( const EXCEPTION_RECORD *rec, const AMD64_CONTEXT *ctx )
++{
++    (void)rec;
++    (void)ctx;
++}
