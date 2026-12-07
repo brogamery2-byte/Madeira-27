@@ -411,6 +411,13 @@ jobs:
           pattern: runtime-*
           path: .runtime-cache
           merge-multiple: true
+      - name: Build OpenAL Soft
+        # The Xcode project bundles app/Madeira/openal (OpenAL32.dll for arm64ec and i386). tools/build-ipa.sh does not
+        # build it: the nightly's author runs build/openal-soft/build.sh by hand, so the IPA step stops without it.
+        run: |
+          brew install ninja || true
+          bash tools/build/setup-llvm-mingw.sh
+          bash build/openal-soft/build.sh
       - name: Build IPA
         run: tools/build-ipa.sh
       - uses: actions/cache/save@v4
