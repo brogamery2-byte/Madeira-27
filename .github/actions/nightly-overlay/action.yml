@@ -55,7 +55,7 @@ runs:
         # no longer builds for that arch (crtdll.dll: its Makefile.in says ENABLE_ARCHS = i386) would ask make for a rule
         # that does not exist (a value such as $(PE_ARCHS) is a make variable, not a limit, and is left alone). Drop such files: the nightly's own farm does not have them either.
         python3 - <<'PY'
-        import re, pathlib
+        import re, pathlib, subprocess
         mods = {}
         for cat in ('dlls', 'programs'):
             for mk in pathlib.Path('wine', cat).glob('*/Makefile.in'):
@@ -85,6 +85,9 @@ runs:
                     else:
                         tmp.rename(low)
                     print('lowercased', path.name)
+                    # git on a Mac keeps the old spelling in its index (the file system ignores case), so the old name
+                    # stays tracked and the build, which writes the lowercase name, would miss it: drop it from the index.
+                    subprocess.run(['git', 'rm', '--cached', '-q', '--ignore-unmatch', '--', str(path)], check=True)
         PY
         # build/windows-runtime/targets.py picks the Wine modules to build from the file names in the farm, and the
         # component's required list (tools/build/runtime-components.json) must all exist afterwards. A required
