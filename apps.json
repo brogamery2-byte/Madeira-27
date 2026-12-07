@@ -1,12 +1,21 @@
 {
   "name": "Madeira 27",
   "identifier": "com.brogamery2.madeira27",
-  "subtitle": "Test builds of Madeira from the Madeira-27 fork",
-  "description": "Test builds of Madeira from brogamery2-byte's Madeira-27 fork of camhoc/Madeira: the LOW MEM overlay warning (idea 5) and the EA anti-cheat warning (idea 6). Neither has been tested on a device yet.",
+  "subtitle": "Builds of Madeira from the Madeira-27 fork",
+  "description": "Builds of Madeira from brogamery2-byte's Madeira-27 fork of camhoc/Madeira: Nightly 0.2.189 with the fork's memory headroom and anti-cheat changes, and older test builds. None has been tested on a device yet.",
   "website": "https://github.com/brogamery2-byte/Madeira-27",
   "iconURL": "https://raw.githubusercontent.com/brogamery2-byte/Madeira-27/main/app/Madeira/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
   "tintColor": "#E8772E",
   "news": [
+    {
+      "title": "Nightly 0.2.189 with the five-tab interface",
+      "identifier": "madeira27-189",
+      "caption": "Built from camhoc's shared source, with memory headroom and anti-cheat by files.",
+      "date": "2026-12-07",
+      "tintColor": "#E8772E",
+      "url": "https://github.com/brogamery2-byte/Madeira-27/releases/tag/nightly-0.2.189-fork",
+      "notify": false
+    },
     {
       "title": "EA anti-cheat warning",
       "identifier": "madeira27-idea6",
@@ -32,16 +41,16 @@
       "bundleIdentifier": "com.willfaust.madeora",
       "developerName": "brogamery2-byte (Madeira by camhoc)",
       "subtitle": "Windows games on iPhone and iPad",
-      "localizedDescription": "Windows games on iPhone and iPad. Test builds from the Madeira-27 fork: pick the version with the change you want to try. Source: github.com/brogamery2-byte/Madeira-27",
+      "localizedDescription": "Windows games on iPhone and iPad. Builds from the Madeira-27 fork: the newest is Nightly 0.2.189 with the five-tab interface; the older entries are test builds of the previous interface. Source: github.com/brogamery2-byte/Madeira-27",
       "iconURL": "https://raw.githubusercontent.com/brogamery2-byte/Madeira-27/main/app/Madeira/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
       "tintColor": "#E8772E",
-      "version": "0.2.0-lowmem",
-      "buildVersion": "5",
-      "versionDate": "2026-12-02",
-      "versionDescription": "Madeira 27, idea 5: LOW MEM warning\nTest build of the feat/low-memory-pill branch (commit 8594a9c). The in-game overlay shows a LOW MEM pill, red MEM! when very low, when memory gets close to the limit where iOS ends Madeira, or for 10 seconds after an iOS memory warning. The collapsed dot turns orange too.\nNot tested on a device yet: please send a log with Get Help for anything that breaks.",
-      "downloadURL": "https://github.com/brogamery2-byte/Madeira-27/releases/download/idea5-low-memory-pill/Madeira-27-low-memory-pill.ipa",
-      "size": 215177132,
-      "sha256": "291d981b3ed8cbcef14009b55f3fc02acdd7b0f9fc12c4cb98723ef0b555e03c",
+      "version": "0.2.189",
+      "buildVersion": "189",
+      "versionDate": "2026-12-07",
+      "versionDescription": "Madeira Nightly 0.2.189 with the fork's changes\nBuilt from the source camhoc shared (the five-tab interface), with the overlay's memory headroom measured by os_proc_available_memory(), anti-cheat found by an installed game's files (EA tab and Game details), and the build workarounds listed in fork-patches/ on the branch nightly/0.2.189-source-build.\nNot tested on a device yet: please send a log with Get Help for anything that breaks.",
+      "downloadURL": "https://github.com/brogamery2-byte/Madeira-27/releases/download/nightly-0.2.189-fork/Madeira-27-0.2.189.ipa",
+      "size": 242605745,
+      "sha256": "444ed3fbdc4716e89db1f3de8be9a663208db354a93bfbb0d4e2f535fcdd0aa8",
       "minOSVersion": "18.0",
       "screenshotURLs": [],
       "appPermissions": {
@@ -49,6 +58,16 @@
         "privacy": {}
       },
       "versions": [
+        {
+          "version": "0.2.189",
+          "buildVersion": "189",
+          "date": "2026-12-07",
+          "localizedDescription": "Madeira Nightly 0.2.189 with the fork's changes\nBuilt from the source camhoc shared (the five-tab interface), with the overlay's memory headroom measured by os_proc_available_memory(), anti-cheat found by an installed game's files (EA tab and Game details), and the build workarounds listed in fork-patches/ on the branch nightly/0.2.189-source-build.\nNot tested on a device yet: please send a log with Get Help for anything that breaks.",
+          "downloadURL": "https://github.com/brogamery2-byte/Madeira-27/releases/download/nightly-0.2.189-fork/Madeira-27-0.2.189.ipa",
+          "size": 242605745,
+          "sha256": "444ed3fbdc4716e89db1f3de8be9a663208db354a93bfbb0d4e2f535fcdd0aa8",
+          "minOSVersion": "18.0"
+        },
         {
           "version": "0.2.0-lowmem",
           "buildVersion": "5",
