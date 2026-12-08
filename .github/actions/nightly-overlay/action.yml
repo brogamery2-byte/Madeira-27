@@ -40,15 +40,43 @@ runs:
         # in tests/host read .github/workflows/build.yml and must see the one they were written for.
         rm -rf "$work" "$RUNNER_TEMP/nightly-src.zip"
         # The zip's build-runtime-component.sh knows the winemetalgl component. Its moltenvk case runs
-        # $HOME/madeira-shims/moltenvk-from-release.sh, which exists only on its author's machine: use the public recipe
-        # (prepare-graphics.sh, kept from camhoc's main) for that one line.
+        # $HOME/madeira-shims/moltenvk-from-release.sh, which exists only on its author's machine: run the same steps from
+        # tools/fork/moltenvk-from-release.sh (the nightly's MoltenVK is the one in the official Madeira v0.2.0 IPA).
         python3 - <<'PY'
         import pathlib
         p = pathlib.Path('tools/build/build-runtime-component.sh')
         text = p.read_text()
         old = 'moltenvk) bash "$HOME/madeira-shims/moltenvk-from-release.sh" ;;'
         assert old in text, 'moltenvk line not found'
-        p.write_text(text.replace(old, 'moltenvk) bash "$ROOT/tools/build/prepare-graphics.sh" "$1" ;;'))
+        p.write_text(text.replace(old, 'moltenvk) bash "$ROOT/tools/fork/moltenvk-from-release.sh" ;;'))
+        PY
+        # build/windows-runtime/targets.py builds the modules whose file names are in the farm. camhoc's main lists fewer
+        # than the nightly ships (dcomp, srvcli, wkscli, d3d8, dplay, msvcr70/71 and more): add the names, but only for
+        # a module this Wine has, for an architecture it is built for.
+        python3 - <<'PY'
+        import re, pathlib
+        mods = {}
+        for cat in ('dlls', 'programs'):
+            for mkf in pathlib.Path('wine', cat).glob('*/Makefile.in'):
+                text = mkf.read_text(errors='replace')
+                name = re.search(r'^MODULE\s*=\s*(\S+)', text, re.M)
+                if name:
+                    archs = re.search(r'^ENABLE_ARCHS\s*=\s*(.*)$', text, re.M)
+                    mods[name[1].lower()] = archs[1].split() if archs else None
+        wanted = {
+            'aarch64': 'dcomp srvcli wkscli',
+            'arm64ec': 'comctl32_v6 d3d8 d3dim d3dim700 dmband dmcompos dmime dmscript dmstyle dplay dplayx dpwsockx msauddecmft msmpeg2vdec msttsengine msvcp70 msvcp71 msvcr70 msvcr71 msvcrt20 msvcrt40 olepro32 sapi srvcli wkscli',
+        }
+        for arch, names in wanted.items():
+            for stem in names.split():
+                fname = stem + '.dll'
+                archs = mods.get(fname)
+                path = pathlib.Path('app/Madeira', arch + '-windows', fname)
+                if fname in mods and (archs is None or arch in archs or any('$(' in x for x in archs)) and not path.exists():
+                    path.touch()
+                    print('module added', path)
+                elif fname not in mods:
+                    print('skipped (no such module in this Wine):', arch, fname)
         PY
         # The built Windows files that stay from camhoc's main were built with an older Wine. build/windows-runtime/targets.py
         # picks the Wine modules to rebuild from the file names in app/Madeira/<arch>-windows, so a file the nightly's Wine
@@ -102,6 +130,16 @@ runs:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
                 print('placeholder', path)
+        PY
+        # Xcode's debug-dylib mode splits Madeira into a 70 KB stub plus Madeira.debug.dylib and __preview.dylib; the nightly's
+        # own IPA has the whole app in one Madeira binary. Ask for that.
+        python3 - <<'PY'
+        import pathlib
+        p = pathlib.Path('tools/build/package-ipa.sh')
+        text = p.read_text()
+        old = "  IPHONEOS_DEPLOYMENT_TARGET=18.0 \\\n"
+        assert text.count(old) == 1, 'xcodebuild line not found'
+        p.write_text(text.replace(old, old + "  ENABLE_DEBUG_DYLIB=NO \\\n"))
         PY
         # This fork's changes, in order.
         for p in fork-patches/*.patch; do
